@@ -1,0 +1,95 @@
+================================================================================
+KNOWLEDGE TRANSFER (KT) DOCUMENT - AUTOMATED LINKEDIN RECRUITMENT EVALUATOR
+================================================================================
+Date Created: 2026-06-10
+================================================================================
+
+1. HIGH-LEVEL OVERVIEW
+--------------------------------------------------------------------------------
+This software is an automated pipeline designed to read massive blocks of raw 
+LinkedIn posts, extract job opportunities, filter out duplicates, evaluate the 
+roles using AI against strict keyword criteria, and immediately dispatch email 
+notifications to the user for valid jobs.
+
+The system is built on a Flask backend and features a dynamic UI with a live
+terminal feed so the user can watch the processing logs in real-time.
+
+2. SYSTEM ARCHITECTURE & FILE STRUCTURE
+--------------------------------------------------------------------------------
+- app.py                : The main entry point. Runs the Flask server, handles 
+                          data extraction, duplicate checking, and orchestration.
+- templates/index.html  : The frontend web interface. Collects configuration 
+                          credentials, keywords, raw text, and streams logs.
+- ai.py                 : The AI brain. Communicates with the Groq API (GPT-120b)
+                          using extremely strict prompts to evaluate job relevance.
+- Email.py              : The SMTP notification engine. Dispatches unique emails 
+                          so the user can reply directly to recruiters.
+- main_data.json        : The Success Database. Stores all jobs accepted by the AI.
+
+3. DATA PERSISTENCE & DATABASES
+--------------------------------------------------------------------------------
+The software maintains state across runs using local JSON files:
+
+A. Configuration Database
+   Path: %LOCALAPPDATA%/Automation Linkedin Folder/config.json
+   Purpose: Stores the user's credentials (app password, emails, API keys, keywords)
+   so they don't have to retype them every time they open the UI.
+
+B. Memory Database (Anti-Duplicate System)
+   Path: %LOCALAPPDATA%/Automation Linkedin Folder/already_done.json
+   Purpose: Every single post (whether accepted or rejected by AI) is stored here. 
+   When new posts are processed, difflib (fuzzy matching >= 85%) checks this 
+   database to ensure we NEVER waste API credits evaluating the same post twice.
+
+C. Success Database
+   Path: main_data.json (Local project directory)
+   Purpose: Instantly saves the full post details, email address, and timestamp 
+   for every single job that successfully passes the AI checks.
+
+4. THE PROCESSING PIPELINE (STEP-BY-STEP)
+--------------------------------------------------------------------------------
+Step 1: The user pastes raw text from LinkedIn groups/feeds into the UI and clicks
+        "Send & Process". The UI reveals a live streaming terminal window.
+Step 2: `app.py` splits the raw text block into individual posts using regex.
+Step 3: It extracts all email addresses from the text. If no email exists, it skips.
+Step 4: It checks `already_done.json`. If an 85% match exists, it skips the post.
+Step 5: It instantly saves the new post to `already_done.json` so it is memorized.
+Step 6: `ai.py` sends the post to the AI.
+        - Strict Rule 1: The PRIMARY JOB TITLE must match the user's keywords.
+          It explicitly rejects roles that only list the keyword as a secondary 
+          skill in the bullet points.
+        - Strict Rule 2: Must be a genuine hiring post (no candidates selling).
+        - Strict Rule 3: Must be a USA-based role (no offshore/shift-timing roles).
+Step 7: If the AI replies "YES: [Role Name]", `app.py` triggers `Email.py`.
+Step 8: `Email.py` dispatches a notification email via Gmail SMTP.
+        - The email's 'Reply-To' header is set to the recruiter's email.
+        - The subject line includes a UTC timestamp ID (MMDDHHMMSS) to ensure 
+          Gmail treats every email as a unique thread instead of grouping them.
+Step 9: The post is instantly appended to `main_data.json`.
+
+5. KEY FEATURES & DESIGN DECISIONS
+--------------------------------------------------------------------------------
+- Real-Time Streaming: Instead of waiting for all 50 posts to process, the UI 
+  polls a `/stream_logs` endpoint every 1 second. Logs appear simultaneously in 
+  the VS Code terminal and the browser.
+- Instant Saving: Data is appended to databases inside the loop, not at the end.
+  If the internet drops or the server crashes at post 49, the first 48 posts 
+  are already safely stored on disk.
+- Flask Reloader Disabled: Flask's auto-reloader spawns a child process which 
+  can swallow stdout logs on Windows. Running with `use_reloader=False` ensures 
+  the live terminal logs remain perfectly intact.
+- Rate Limiting: A 4-second `time.sleep()` is enforced after every AI evaluation 
+  or email dispatch to ensure the script doesn't trigger API rate limits.
+
+6. HOW TO RUN
+--------------------------------------------------------------------------------
+1. Open terminal and navigate to the project folder.
+2. Run command: `python app.py`
+3. Open a browser and go to http://127.0.0.1:5000
+4. Fill in the configuration and click "Save Config".
+5. Paste raw text and click "Send & Process".
+6. To gracefully stop, press Ctrl+C in the terminal.
+
+================================================================================
+END OF KNOWLEDGE TRANSFER
+================================================================================

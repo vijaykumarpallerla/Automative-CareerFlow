@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Post Cleaner</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f2ef;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: #0a66c2;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        input[type="email"],
+        input[type="password"],
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+
+        button {
+            background-color: #0a66c2;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #004182;
+        }
+
+        #status {
+            margin-top: 15px;
+            font-weight: bold;
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>LinkedIn Post Parser & Email Extractor</h2>
+        <div class="form-group">
+            <label>Sender Mail ID</label>
+            <input type="email" id="sender_email" placeholder="Enter your email" value="{{ config.get('sender_email', '') }}">
+        </div>
+        <div class="form-group">
+            <label>App Password</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="password" id="app_password" placeholder="Enter your app password" value="{{ config.get('app_password', '') }}">
+                <button type="button" onclick="toggleVisibility('app_password')" style="padding: 10px; background: #666;"
+                    title="Show/Hide">👁️</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Receiver Mail ID</label>
+            <input type="email" id="receiver_email" placeholder="Enter receiver email" value="{{ config.get('receiver_email', '') }}">
+        </div>
+        <div class="form-group">
+            <label>AI API Key</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="password" id="ai_key" placeholder="Enter your AI API Key" value="{{ config.get('ai_key', '') }}">
+                <button type="button" onclick="toggleVisibility('ai_key')" style="padding: 10px; background: #666;"
+                    title="Show/Hide">👁️</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Technologies (comma separated)</label>
+            <input type="text" id="keywords" placeholder="e.g. Python, Java, React, Remote" value="{{ config.get('keywords', '') }}">
+        </div>
+        <div class="form-group">
+            <label>Raw LinkedIn Text (Paste here)</label>
+            <textarea id="raw_text" placeholder="Paste the Ctrl+A, Ctrl+C text here..."></textarea>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button onclick="processData()">Send & Process</button>
+            <button onclick="saveConfig()" style="background-color: #28a745;">Save Config</button>
+        </div>
+        <div id="status"></div>
+        
+        <!-- Live Terminal Window -->
+        <div id="terminal_box" style="display: none; background-color: #1e1e1e; color: #00ff00; padding: 15px; border-radius: 5px; height: 300px; overflow-y: scroll; font-family: 'Courier New', Courier, monospace; margin-top: 20px; white-space: pre-wrap; font-size: 14px; box-shadow: inset 0 0 10px #000;"></div>
+    </div>
+
+    <script>
+        function processData() {
+            const sender_email = document.getElementById('sender_email').value;
+            const app_password = document.getElementById('app_password').value;
+            const receiver_email = document.getElementById('receiver_email').value;
+            const ai_key = document.getElementById('ai_key').value;
+            const keywords = document.getElementById('keywords').value;
+            const raw_text = document.getElementById('raw_text').value;
+
+            if (!raw_text) {
+                alert("Please paste the LinkedIn text first!");
+                return;
+            }
+
+            document.getElementById('status').innerText = "Processing...";
+            document.getElementById('status').style.color = "blue";
+            
+            // Show terminal and start polling
+            const termBox = document.getElementById('terminal_box');
+            termBox.style.display = "block";
+            termBox.innerText = ">>> Establishing connection... Waiting for logs...\n";
+            
+            if (window.logInterval) {
+                clearInterval(window.logInterval);
+            }
+            
+            window.logInterval = setInterval(() => {
+                fetch('/stream_logs')
+                    .then(r => r.json())
+                    .then(d => {
+                        termBox.innerText = d.logs.join('\n');
+                        termBox.scrollTop = termBox.scrollHeight;
+                    }).catch(e => console.log("Stream fetch error", e));
+            }, 1000);
+
+            fetch('/process', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    sender_email: sender_email,
+                    app_password: app_password,
+                    receiver_email: receiver_email,
+                    ai_key: ai_key,
+                    keywords: keywords,
+                    raw_text: raw_text
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    clearInterval(window.logInterval);
+                    // Fetch one last time to ensure we have the final logs
+                    fetch('/stream_logs').then(r => r.json()).then(d => {
+                        document.getElementById('terminal_box').innerText = d.logs.join('\n');
+                        document.getElementById('terminal_box').scrollTop = document.getElementById('terminal_box').scrollHeight;
+                    });
+                    
+                    if (data.status === 'success') {
+                        document.getElementById('status').innerText = data.message;
+                        document.getElementById('status').style.color = "green";
+                    } else {
+                        document.getElementById('status').innerText = "Error processing data.";
+                        document.getElementById('status').style.color = "red";
+                    }
+                })
+                .catch(error => {
+                    clearInterval(window.logInterval);
+                    console.error('Error:', error);
+                    document.getElementById('status').innerText = "Server error occurred.";
+                    document.getElementById('status').style.color = "red";
+                });
+        }
+        function toggleVisibility(id) {
+            const input = document.getElementById(id);
+            if (input.type === "password") {
+                input.type = "text";
+            } else {
+                input.type = "password";
+            }
+        }
+
+        function saveConfig() {
+            const sender_email = document.getElementById('sender_email').value;
+            const app_password = document.getElementById('app_password').value;
+            const receiver_email = document.getElementById('receiver_email').value;
+            const ai_key = document.getElementById('ai_key').value;
+            const keywords = document.getElementById('keywords').value;
+
+            document.getElementById('status').innerText = "Saving config...";
+            document.getElementById('status').style.color = "blue";
+
+            fetch('/save_config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    sender_email: sender_email,
+                    app_password: app_password,
+                    receiver_email: receiver_email,
+                    ai_key: ai_key,
+                    keywords: keywords
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        document.getElementById('status').innerText = data.message;
+                        document.getElementById('status').style.color = "green";
+                    } else {
+                        document.getElementById('status').innerText = data.message || "Error saving config.";
+                        document.getElementById('status').style.color = "red";
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('status').innerText = "Server error occurred.";
+                    document.getElementById('status').style.color = "red";
+                });
+        }
+    </script>
+</body>
+
+</html>
