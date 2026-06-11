@@ -93,3 +93,20 @@ Step 9: The post is instantly appended to `main_data.json`.
 ================================================================================
 END OF KNOWLEDGE TRANSFER
 ================================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+Total posts saved in your database: 326
+Posts containing the word "Hotlist" or "Hot List": 28
+
+Out of your 326 total posts, exactly 53 posts contain those W2 or Full-Time keywords!

@@ -5,11 +5,23 @@ import time
 import difflib
 import sys
 import json
-from flask import Flask, render_template, request, jsonify
+import google_auth_oauthlib.flow
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 from ai import evaluate_post
 from Email import send_notification_email
+from avoid import is_spam
 
 app = Flask(__name__)
+
+# Load environment variables from .env file
+if os.path.exists('.env'):
+    with open('.env', 'r', encoding='utf-8') as f:
+        for line in f:
+            if '=' in line and not line.strip().startswith('#'):
+                k, v = line.strip().split('=', 1)
+                os.environ[k] = v
+
+app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'default_fallback_key')
 
 # Global list to store logs for the UI
 global_logs = []
@@ -30,7 +42,7 @@ def save_json(filepath, data):
     with open(filepath, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=4)
 
-def clean_and_extract(content, keywords, ai_key, sender_email, app_password, receiver_email, already_done_list, already_done_path):
+def clean_and_extract(content, keywords, ai_key, receiver_email, already_done_list, already_done_path):
     # Split the content by the marker "Feed post number " followed by digits or just "Feed post"
     posts_raw = re.split(r'Feed post(?: number \d+)?\n?', content)
     
@@ -103,6 +115,12 @@ def clean_and_extract(content, keywords, ai_key, sender_email, app_password, rec
             if emails_found:
                 add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] Found Emails: {emails_found}")
                 
+                # Check for spam/vendor/bench candidates BEFORE anything else
+                is_spam_match, spam_word = is_spam(cleaned_post_text)
+                if is_spam_match:
+                    add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] [!] SPAM DETECTED: Matched word '{spam_word}'. Skipping...")
+                    continue
+                
                 # Fuzzy duplicate check
                 if is_duplicate(cleaned_post_text, already_done_list):
                     add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] [!] DUPLICATE DETECTED (Fuzzy Match >= 85%). Skipping...")
@@ -132,8 +150,6 @@ def clean_and_extract(content, keywords, ai_key, sender_email, app_password, rec
                     recruiter_email = unique_emails[0] if unique_emails else None
                     add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] [>] Sending Email Notification...")
                     send_notification_email(
-                        sender_email, 
-                        app_password, 
                         receiver_email, 
                         recruiter_email, 
                         role, 
@@ -159,15 +175,19 @@ def clean_and_extract(content, keywords, ai_key, sender_email, app_password, rec
 def index():
     local_app_data = os.environ.get('LOCALAPPDATA', '')
     config_data = {}
+    token_exists = False
     if local_app_data:
         config_path = os.path.join(local_app_data, 'Automation Linkedin Folder', 'config.json')
+        token_path = os.path.join(local_app_data, 'Automation Linkedin Folder', 'token.json')
         if os.path.exists(config_path):
             try:
                 with open(config_path, 'r', encoding='utf-8') as f:
                     config_data = json.load(f)
             except Exception:
                 pass
-    return render_template('index.html', config=config_data)
+        if os.path.exists(token_path):
+            token_exists = True
+    return render_template('index.html', config=config_data, token_exists=token_exists)
 
 @app.route('/process', methods=['POST'])
 def process():
@@ -175,8 +195,6 @@ def process():
     global_logs.clear()  # Clear old logs when starting a new run
     
     data = request.json
-    sender_email = data.get('sender_email')
-    app_password = data.get('app_password')
     receiver_email = data.get('receiver_email')
     ai_key = data.get('ai_key', '')
     keywords = data.get('keywords', '')
@@ -194,7 +212,7 @@ def process():
     else:
         already_done_list = []
     
-    extracted_posts = clean_and_extract(raw_text, keywords, ai_key, sender_email, app_password, receiver_email, already_done_list, already_done_path)
+    extracted_posts = clean_and_extract(raw_text, keywords, ai_key, receiver_email, already_done_list, already_done_path)
     
     return jsonify({
         "status": "success", 
@@ -226,6 +244,51 @@ def save_config():
         "status": "success", 
         "message": "Save Successful"
     })
+
+CLIENT_SECRETS_FILE = "google.json"
+SCOPES = ['https://www.googleapis.com/auth/gmail.send']
+
+@app.route('/login')
+def login():
+    flow = google_auth_oauthlib.flow.Flow.from_client_secrets_file(
+        CLIENT_SECRETS_FILE, scopes=SCOPES)
+    flow.redirect_uri = url_for('oauth2callback', _external=True)
+    authorization_url, state = flow.authorization_url(
+        access_type='offline',
+        include_granted_scopes='true',
+        prompt='consent')
+    session['state'] = state
+    return redirect(authorization_url)
+
+@app.route('/logout')
+def logout():
+    local_app_data = os.environ.get('LOCALAPPDATA', '')
+    if local_app_data:
+        token_path = os.path.join(local_app_data, 'Automation Linkedin Folder', 'token.json')
+        if os.path.exists(token_path):
+            os.remove(token_path)
+    return redirect(url_for('index'))
+
+@app.route('/oauth2callback')
+def oauth2callback():
+    state = session['state']
+    flow = google_auth_oauthlib.flow.Flow.from_client_secrets_file(
+        CLIENT_SECRETS_FILE, scopes=SCOPES, state=state)
+    flow.redirect_uri = url_for('oauth2callback', _external=True)
+    
+    authorization_response = request.url
+    flow.fetch_token(authorization_response=authorization_response)
+    credentials = flow.credentials
+    
+    local_app_data = os.environ.get('LOCALAPPDATA', '')
+    app_folder = os.path.join(local_app_data, 'Automation Linkedin Folder')
+    os.makedirs(app_folder, exist_ok=True)
+    token_path = os.path.join(app_folder, 'token.json')
+    
+    with open(token_path, 'w', encoding='utf-8') as token_file:
+        token_file.write(credentials.to_json())
+        
+    return redirect(url_for('index'))
 
 if __name__ == '__main__':
     print(">>> FLASK SERVER STARTING. LOGS WILL APPEAR BELOW <<<", flush=True)

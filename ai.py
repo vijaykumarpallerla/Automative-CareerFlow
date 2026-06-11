@@ -31,7 +31,7 @@ If it fails ANY criteria, reply ONLY with the exact word "NO".
 If it passes ALL criteria, reply with "YES:" followed by the exact Job Title/Role (e.g., "YES: Pega Architect" or "YES: Senior Python Developer")."""
 
     payload = {
-        "model": "openai/gpt-oss-120b",
+        "model": "llama-3.3-70b-versatile",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": post_text}

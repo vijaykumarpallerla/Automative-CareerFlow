@@ -81,17 +81,18 @@
 <body>
     <div class="container">
         <h2>LinkedIn Post Parser & Email Extractor</h2>
-        <div class="form-group">
-            <label>Sender Mail ID</label>
-            <input type="email" id="sender_email" placeholder="Enter your email" value="{{ config.get('sender_email', '') }}">
-        </div>
-        <div class="form-group">
-            <label>App Password</label>
+        <div style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between;">
             <div style="display: flex; gap: 10px;">
-                <input type="password" id="app_password" placeholder="Enter your app password" value="{{ config.get('app_password', '') }}">
-                <button type="button" onclick="toggleVisibility('app_password')" style="padding: 10px; background: #666;"
-                    title="Show/Hide">👁️</button>
+                <button type="button" onclick="window.location.href='/login'" style="background-color: #db4437; font-size: 14px;">🔑 Login with Google</button>
+                {% if token_exists %}
+                <button type="button" onclick="window.location.href='/logout'" style="background-color: #6c757d; font-size: 14px;">🔓 Logout</button>
+                {% endif %}
             </div>
+            {% if token_exists %}
+            <div style="color: green; font-weight: bold;">✅ Google Gmail Authorized</div>
+            {% else %}
+            <div style="color: red; font-weight: bold;">❌ Not Logged In</div>
+            {% endif %}
         </div>
         <div class="form-group">
             <label>Receiver Mail ID</label>
@@ -125,8 +126,7 @@
 
     <script>
         function processData() {
-            const sender_email = document.getElementById('sender_email').value;
-            const app_password = document.getElementById('app_password').value;
+
             const receiver_email = document.getElementById('receiver_email').value;
             const ai_key = document.getElementById('ai_key').value;
             const keywords = document.getElementById('keywords').value;
@@ -164,8 +164,7 @@
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    sender_email: sender_email,
-                    app_password: app_password,
+
                     receiver_email: receiver_email,
                     ai_key: ai_key,
                     keywords: keywords,
@@ -206,8 +205,7 @@
         }
 
         function saveConfig() {
-            const sender_email = document.getElementById('sender_email').value;
-            const app_password = document.getElementById('app_password').value;
+
             const receiver_email = document.getElementById('receiver_email').value;
             const ai_key = document.getElementById('ai_key').value;
             const keywords = document.getElementById('keywords').value;
@@ -221,8 +219,7 @@
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    sender_email: sender_email,
-                    app_password: app_password,
+
                     receiver_email: receiver_email,
                     ai_key: ai_key,
                     keywords: keywords
