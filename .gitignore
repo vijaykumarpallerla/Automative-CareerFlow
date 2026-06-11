@@ -4,3 +4,7 @@ main_data.json
 Testttttt.txt
 google.json
 .env
+Linkedin_Automation.spec
+dist/
+build/
+*.spec

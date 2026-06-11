@@ -1,9 +1,14 @@
+import os
+import sys
+
+# PyInstaller compatibility: Set working directory to the temp folder where bundled files are extracted
+if getattr(sys, 'frozen', False):
+    os.chdir(sys._MEIPASS)
+
 import re
 import json
-import os
 import time
 import difflib
-import sys
 import json
 import google_auth_oauthlib.flow
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
@@ -295,6 +300,16 @@ def oauth2callback():
     return redirect(url_for('index'))
 
 if __name__ == '__main__':
+    import webbrowser
+    import threading
+    
+    def open_browser():
+        print(">>> Launching Browser UI <<<", flush=True)
+        webbrowser.open_new("http://127.0.0.1:1111")
+        
+    # Wait 1.5 seconds for Flask to start, then open the browser automatically
+    threading.Timer(1.5, open_browser).start()
+
     print(">>> FLASK SERVER STARTING. LOGS WILL APPEAR BELOW <<<", flush=True)
     # Running on port 1111 with reloader disabled so Windows terminal shows logs
     app.run(debug=True, use_reloader=False, port=1111)
