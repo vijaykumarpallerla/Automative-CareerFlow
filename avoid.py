@@ -14,7 +14,10 @@ SPAM_KEYWORDS = [
     r"distribution[\s\-]*list",
     r"update[\s\-]*my[\s\-]*vendor",
     r"daily[\s\-]*c2c[\s\-]*requirements",
-    r"send[\s\-]*me[\s\-]*your[\s\-]*(?:c2c[\s\-]*)?requirements"
+    r"send[\s\-]*me[\s\-]*your[\s\-]*(?:c2c[\s\-]*)?requirements",
+    r"new[\s\-]*batch",
+    r"enroll[\s\-]*now",
+    r"training[\s\-]*is[\s\-]*starting"
 ]
 
 def is_spam(post_text):
