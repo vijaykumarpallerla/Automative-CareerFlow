@@ -147,6 +147,10 @@ def clean_and_extract(content, keywords, ai_key, receiver_email, already_done_li
                     add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] [+] AI Decision: ACCEPTED! Role: {role}")
                     
                     # AI accepted this post, let's send an email!
+                    if not receiver_email.lower().endswith('@srimatech.com'):
+                        add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] [!] SECURITY BLOCK: Please add a Good Destination mail. Skipping email send.")
+                        continue
+                        
                     recruiter_email = unique_emails[0] if unique_emails else None
                     add_log(f"[{time.strftime('%H:%M:%S')}] [Post {i}] [>] Sending Email Notification...")
                     send_notification_email(

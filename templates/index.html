@@ -96,7 +96,7 @@
         </div>
         <div class="form-group">
             <label>Receiver Mail ID</label>
-            <input type="email" id="receiver_email" placeholder="Enter receiver email" value="{{ config.get('receiver_email', '') }}">
+            <input type="email" id="receiver_email" placeholder="Enter receiver email" value="{{ config.get('receiver_email', '') }}" onblur="checkEmailDomain(this)">
         </div>
         <div class="form-group">
             <label>AI API Key</label>
@@ -125,6 +125,19 @@
     </div>
 
     <script>
+        // Prevent Enter key from doing anything in the input fields (user must click buttons)
+        document.addEventListener('keydown', function(event) {
+            if (event.key === "Enter" && event.target.tagName.toLowerCase() === 'input') {
+                event.preventDefault();
+            }
+        });
+
+        function checkEmailDomain(input) {
+            if (input.value && !input.value.toLowerCase().endsWith('@srimatech.com')) {
+                input.value = ""; // erase it
+            }
+        }
+
         function processData() {
 
             const receiver_email = document.getElementById('receiver_email').value;
@@ -132,8 +145,17 @@
             const keywords = document.getElementById('keywords').value;
             const raw_text = document.getElementById('raw_text').value;
 
+            if (!receiver_email) {
+                alert("Destination Mail ID is required!");
+                return;
+            }
             if (!raw_text) {
                 alert("Please paste the LinkedIn text first!");
+                return;
+            }
+            if (!receiver_email.toLowerCase().endsWith('@srimatech.com')) {
+                document.getElementById('receiver_email').value = "";
+                alert("Please add a Good Destination mail.");
                 return;
             }
 
@@ -209,6 +231,16 @@
             const receiver_email = document.getElementById('receiver_email').value;
             const ai_key = document.getElementById('ai_key').value;
             const keywords = document.getElementById('keywords').value;
+
+            if (!receiver_email) {
+                alert("Destination Mail ID is required!");
+                return;
+            }
+            if (!receiver_email.toLowerCase().endsWith('@srimatech.com')) {
+                document.getElementById('receiver_email').value = "";
+                alert("Please add a Good Destination mail.");
+                return;
+            }
 
             document.getElementById('status').innerText = "Saving config...";
             document.getElementById('status').style.color = "blue";
